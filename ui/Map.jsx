@@ -1,5 +1,5 @@
 import BusImage from "../public/busSchool-192.png"
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import {
 	APIProvider,
 	Map,
@@ -13,6 +13,7 @@ import Image from "next/image"
 import { Polyline } from "../components/Polyline"
 import dummyData from "../public/fullDistance.json"
 import { ClientPageRoot } from "next/dist/client/components/client-page"
+import { set } from "firebase/database"
 const secToHrs = (seconds) => {
 	seconds = Math.abs(seconds)
 	var hrs = Math.floor(seconds / 60 / 60)
@@ -167,10 +168,10 @@ const MapPage = ({
 	const GOOGLE_MAPS_API_KEY = "AIzaSyDbfHQRv0sxBJRdzM2fl6fZ8e-jg74P8mQ"
 	const [path, setPath] = useState([])
 	const [marker, setMarker] = useState([])
-
+	const [geocodingData, setGeocodingData] = useState([])
 	const [currentEditedLatLng, setCurrentEditedLatLng] =
 		useState(currentBusLatlng)
-
+	const [currentLocationName, setCurrentLocationName] = useState("")
 	useEffect(() => {
 		const interval = setInterval(() => {
 			if (
@@ -195,20 +196,13 @@ const MapPage = ({
 				legI,
 				stepI,
 				dummyData.routes
-			) // Finds the distance left from current point
-			console.log({ distance })
-			// console.log({
-			// 	legI,
-			// 	stepI,
-			// 	duration,
-			// 	distance,
-			// 	route: dummyData.routes,
-			// })
+			)
+			// console.log({ distance })
 
 			var currentDurationAccordingToSpeed =
 				distance / ((data.speed * 1000) / 60 / 60)
 			// currentDurationAccordingToSpeed = 60 * 60
-			console.log({ currentDurationAccordingToSpeed })
+			// console.log({ currentDurationAccordingToSpeed })
 			var currentTimeAccordingToSpeed =
 				// 8 * 60 * 60 +
 				// 0 +
@@ -234,34 +228,6 @@ const MapPage = ({
 				designatedTimeToReachDestination - currentTimeAccordingToSpeed
 			)
 
-			// var delay =
-			// 	Math.floor(
-			// 		designatedTimeToReachDestination -
-			// 			currentTimeAccordingToSpeed +
-			// 			dayChangeInSeconds
-			// 	) > 0
-			// 		? secToHrs(
-			// 				Math.floor(
-			// 					designatedTimeToReachDestination -
-			// 						currentTimeAccordingToSpeed +
-			// 						dayChangeInSeconds
-			// 				)
-			// 		  ) + "Early"
-			// 		: Math.floor(
-			// 				Math.abs(
-			// 					designatedTimeToReachDestination -
-			// 						currentTimeAccordingToSpeed +
-			// 						dayChangeInSeconds
-			// 				)
-			// 		  ) == 0
-			// 		? "On Time"
-			// 		: secToHrs(
-			// 				Math.floor(
-			// 					designatedTimeToReachDestination -
-			// 						currentTimeAccordingToSpeed +
-			// 						dayChangeInSeconds
-			// 				)
-			// 		  ) + "Late"
 			var delay =
 				Math.floor(
 					designatedTimeToReachDestination -
@@ -296,7 +262,7 @@ const MapPage = ({
 			// var etaPercentage = (duration / totalDuration) * 100
 
 			var eta = secToFormattedHrs(currentTimeAccordingToSpeed)
-			console.log(secToFormattedHrs(currentTimeAccordingToSpeed))
+			// console.log(secToFormattedHrs(currentTimeAccordingToSpeed))
 			// // console.log(data.waypoints[legI + 1])
 			setCurrentBusDetails((prev) => ({
 				...prev,
@@ -316,10 +282,9 @@ const MapPage = ({
 				],
 				delay,
 				eta,
+				currentLocation: currentLocationName,
 				// etaPercentage,
 			}))
-
-			console.log("hi")
 		}, 1000)
 		return () => {
 			clearInterval(interval)
@@ -327,12 +292,51 @@ const MapPage = ({
 	}, [path, currentBusLatlng, data])
 
 	useEffect(() => {
-		console.log({ currentEditedLatLng })
-	}, [currentEditedLatLng])
+		console.log({ geocodingData })
+		if (geocodingData.length == 0) return
+		geocodingData[0].address_components.forEach((address) => {
+			if (address.types.includes("sublocality")) {
+				console.log(address.long_name)
+				setCurrentLocationName(address.long_name)
+			}
+			// geocode.address_components.forEach((address) => {
+			// 	if (address.types.includes("sublocality")) {
+			// 		console.log(address.long_name)
+			// 		setCurrentLocationName(address.long_name)
+			// 		// if (address.long_name == "Unnamed Road") {
+			// 		// }
+			// 	}
+			// })
+			// if (geocode.types.includes("premise")) {
+			// 	geocode.address_components.forEach((address) => {
+			// 		if (address.types.includes("neighborhood")) {
+			// 			console.log(address.long_name)
+			// 			setCurrentLocationName(address.long_name)
+			// 			// if (address.long_name == "Unnamed Road") {
+			// 			// }
+			// 		}
+			// 	})
+			// 	// console.log(geocode.address_components[0].long_name)
+			// }
+		})
+		// geocodingData.forEach((geocode) => {
+		// 	if (
+		// 		geocode.types.includes("sublocality") ||
+		// 		geocode.types.includes("point_of_interest")
+		// 	) {
+		// 		geocode.address_components.forEach((address) => {
+		// 			if (
+		// 				address.types.includes("sublocality") ||
+		// 				address.types.includes("point_of_interest")
+		// 			) {
+		// 				console.log(address.long_name)
+		// 			}
+		// 		})
+		// 		// console.log(geocode.address_components[0].long_name)
+		// 	}
+		// })
+	}, [geocodingData])
 
-	// useEffect(() => {
-	// 	console.log(currentBusLatlng)
-	// }, [currentBusLatlng])
 	return (
 		<div className="min-h-[400px] max-h-[400px] w-[95%] bg-gray-200 rounded-[20px] overflow-hidden outline">
 			<APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
@@ -351,6 +355,10 @@ const MapPage = ({
 						maxZoom: 16, // Set the maximum zoom level here
 					}}
 					disableDefaultUI={true}>
+					<Geocoding
+						latlng={currentEditedLatLng}
+						setGeocodingData={setGeocodingData}
+					/>
 					<AdvancedMarker
 						// key={poi.key}
 						position={currentEditedLatLng}
@@ -416,6 +424,30 @@ const MapPage = ({
 						path={path}
 					/> */
 }
+
+function Geocoding({ latlng, setGeocodingData }) {
+	const geocodingLib = useMapsLibrary("geocoding")
+	const geocoder = useMemo(
+		() => geocodingLib && new geocodingLib.Geocoder(),
+		[geocodingLib]
+	)
+
+	useEffect(() => {
+		if (!geocoder) return
+		geocoder.geocode({ location: latlng }, (results, status) => {
+			if (status === "OK" && results[0]) {
+				console.log(results)
+				setGeocodingData(results)
+			} else {
+				setGeocodingData([])
+			}
+		})
+		// now you can use `geocoder.geocode(...)` here
+	}, [geocoder, latlng])
+
+	return <></>
+}
+
 function Directions({ origin, destination, waypoints, path, setPath }) {
 	const map = useMap()
 	const routesLibrary = useMapsLibrary("routes")
@@ -469,7 +501,7 @@ function Directions({ origin, destination, waypoints, path, setPath }) {
 				directionsRenderer.setDirections(response)
 				setRoutes(response.routes)
 				setPath(response)
-				console.log(response)
+				// console.log(response)
 			})
 		// directionsService
 		// 	.route({
